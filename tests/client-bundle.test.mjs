@@ -93,6 +93,7 @@ test('browser bundle anchors rewind to direct user messages and restores their d
   )
 
   let conversationRegistration
+  let rowConfigRegistration
   let settingsRegistration
   let settingsTabRegistration
   const style = { dataset: {}, remove() {} }
@@ -116,6 +117,7 @@ test('browser bundle anchors rewind to direct user messages and restores their d
       inject(name, install) { injectedNames.push(name); install() },
       register(entry, component) {
         if (entry.name === 'conversation.session.header.actions') conversationRegistration = { entry, component }
+        else if (entry.name === 'plugins.row.config') rowConfigRegistration = { entry, component }
         else if (entry.name === 'settings.plugin.item') settingsRegistration = { entry, component }
         else if (entry.name === 'settings.plugins.tab') settingsTabRegistration = { entry, component }
         else throw new Error(`unexpected slot registration ${entry.name}`)
@@ -123,7 +125,7 @@ test('browser bundle anchors rewind to direct user messages and restores their d
       },
     },
   })
-  assert.deepEqual(injectedNames, ['conversation.session.header.actions', 'settings.plugin.item', 'settings.plugins.tab'])
+  assert.deepEqual(injectedNames, ['conversation.session.header.actions', 'plugins.row.config', 'settings.plugin.item', 'settings.plugins.tab'])
   assert.equal(conversationRegistration.entry.name, 'conversation.session.header.actions')
   assert.equal(conversationRegistration.entry.id, 'turn-rewind-portals')
   assert.match(style.textContent, /\.dcl-rewind-dialog\{[^}]*width:min\(560px,100%\)/)
@@ -145,6 +147,9 @@ test('browser bundle anchors rewind to direct user messages and restores their d
   assert.equal(openedSession, 'modern-child')
   assert.equal(restoredDraft, 'modern draft')
   assert.equal(typeof conversationRegistration.component, 'function')
+  assert.equal(rowConfigRegistration.entry.key, '@anionex/dsh-turn-rewind#turn-rewind')
+  assert.equal(typeof rowConfigRegistration.component, 'function')
+  assert.deepEqual(JSON.parse(JSON.stringify(rowConfigRegistration.entry.inject())), {})
   assert.equal(settingsRegistration.entry.key, 'turn-rewind')
   assert.equal(typeof settingsRegistration.component, 'function')
   assert.deepEqual(JSON.parse(JSON.stringify(settingsRegistration.entry.inject())), {})
@@ -905,8 +910,15 @@ test('settings card renders the namespace form and manages checkpoints', async (
   vm.runInNewContext(source, context)
   const render = () => {
     hookIndex = 0
-    return plugin.TurnRewindSettingsCard({ scope })
+    let result = plugin.TurnRewindSettingsCard({ scope })
+    // The exported entry is now a lightweight summary/page switch; expand its
+    // page child the way React would without expanding the Button test double.
+    if (typeof result?.type === 'function') result = result.type(result.props)
+    return result
   }
+  const summary = plugin.TurnRewindSettingsCard({ scope, view: 'summary' })
+  assert.equal(summary.props.className, 'dcl-trs-summary')
+  assert.match(String(summary.props.children), /自动文件检查点/)
   // The card is a collapsed disclosure, matching the official plugin cards.
   const head = findNode(render(), node => node.type === 'button' && node.props.className === 'dcl-trs-card-head')
   assert.equal(head.props['aria-expanded'], false)
@@ -1035,7 +1047,7 @@ test('the rewind UI follows the Host language and stays Chinese without one', as
     get() { throw new Error('locale service exploded') },
     on() { throw new Error('locale service exploded') },
   })
-  assert.deepEqual(registered, ['conversation.session.header.actions', 'settings.plugin.item', 'settings.plugins.tab'])
+  assert.deepEqual(registered, ['conversation.session.header.actions', 'plugins.row.config', 'settings.plugin.item', 'settings.plugins.tab'])
   assert.equal(plugin.fileRecoveryLabel('deleted'), '找回文件')
   unmountBroken()
 })

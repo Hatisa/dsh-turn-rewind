@@ -1,6 +1,6 @@
 {
   "name": "@anionex/dsh-turn-rewind",
-  "version": "0.3.17",
+  "version": "0.3.18",
   "description": "Turn-level conversation and workspace rewind for DeepSeek Harness, powered by a persistent Change Ledger",
   "repository": {
     "type": "git",
@@ -59,6 +59,7 @@
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-ui-settings-plugins"
       ]
     },
@@ -85,6 +86,7 @@
         "0.2.2-rc.5": "compatible",
         "0.2.3-alpha.3": "compatible",
         "0.3.0-rc.2": "compatible",
+        "0.3.0-rc.3": "compatible",
         "0.3.0-rc.4": "compatible"
       },
       "profiles": [

@@ -180,8 +180,8 @@ export interface TurnRewindSettingsValue {
 export interface SettingsScopeLike<T> {
     getSnapshot(): SettingsScopeSnapshotLike<T>;
     subscribe(listener: () => void): () => void;
-    set(field: string, value: unknown): Promise<void>;
-    unset(field: string): Promise<void>;
+    set(field: string, value: unknown): Promise<unknown>;
+    unset(field: string): Promise<unknown>;
 }
 /** Sync snapshot shape shared by every settings scope. */
 export interface SettingsScopeSnapshotLike<T> {
@@ -191,7 +191,7 @@ export interface SettingsScopeSnapshotLike<T> {
     readonly user: unknown;
     readonly revision: number | undefined;
     readonly writable: boolean;
-    readonly mode: 'host' | 'memory';
+    readonly mode?: 'host' | 'memory';
 }
 /** One checkpoint row in the storage-management overview. */
 export interface ManageRestorePoint {
@@ -274,9 +274,11 @@ export declare function RewindMessagePortals(props: RewindPortalBridgeProps): Re
 export declare function RewindMessageAction({ matched, sessionId, openRestoredSession }: RewindMessageActionProps): ReactNode;
 interface TurnRewindSettingsCardProps {
     readonly scope: SettingsScopeLike<TurnRewindSettingsValue> | undefined;
+    /** DSH 0.3 plugin manager renders the same registration as a summary and as a page. */
+    readonly view?: 'summary' | 'page';
 }
 /** Settings card for the `turn-rewind` namespace: runtime options plus checkpoint management. */
-export declare function TurnRewindSettingsCard({ scope }: TurnRewindSettingsCardProps): ReactNode;
+export declare function TurnRewindSettingsCard({ scope, view }: TurnRewindSettingsCardProps): ReactNode;
 /** Format one byte count with human-friendly units. */
 export declare function formatBytes(bytes: number): string;
 /** Resolve one conversation node to its DOM row key and rewind match. */

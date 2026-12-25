@@ -4,6 +4,7 @@ import {
   TURN_REWIND_SETTINGS_NAMESPACE,
   TurnRewindSettingsSchema,
   installTurnRewindSettings,
+  unwrapVolatileConfig,
 } from '../lib/index.js'
 
 /**
@@ -163,5 +164,35 @@ test('absent settings service keeps the plugin on the composition entry', () => 
 
   assert.deepEqual(ctx.state.injected, [['settings']])
   assert.deepEqual(ctx.state.updates, [])
+  assert.deepEqual(ctx.state.warnings, [])
+})
+
+test('DSH 0.3 loader-owned volatile values are read live on every update event', () => {
+  const ctx = contextDouble(undefined)
+  const engine = engineDouble(ctx.state)
+  const events = []
+  ctx.on = (name, listener) => {
+    events.push({ name, listener })
+    return () => {}
+  }
+  let live = { maxFiles: 7, turnCheckpointMode: 'off' }
+  const config = {
+    maxFiles: { get: () => live.maxFiles },
+    turnCheckpointMode: { get: () => live.turnCheckpointMode },
+    storageDir: '/fixed/state',
+  }
+
+  assert.deepEqual(
+    { maxFiles: unwrapVolatileConfig(config).maxFiles, turnCheckpointMode: unwrapVolatileConfig(config).turnCheckpointMode },
+    { maxFiles: 7, turnCheckpointMode: 'off' },
+  )
+  installTurnRewindSettings(ctx, config, engine)
+  assert.equal(events.length, 1)
+  assert.equal(events[0].name, 'loader/volatile-update')
+
+  live = { maxFiles: 11, turnCheckpointMode: 'legacy' }
+  events[0].listener()
+  assert.equal(ctx.state.updates.at(-1).maxFiles, 11)
+  assert.equal(ctx.state.updates.at(-1).turnCheckpointMode, 'legacy')
   assert.deepEqual(ctx.state.warnings, [])
 })

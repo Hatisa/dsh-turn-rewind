@@ -23,6 +23,32 @@ import type { ChangeLedgerConfig, ResolvedChangeLedgerConfig } from './types.js'
  */
 export const TURN_REWIND_SETTINGS_NAMESPACE = 'turn-rewind'
 
+/** A loader-owned live configuration value (DSH 0.1.7 and newer). */
+interface VolatileValueLike {
+  get(): unknown
+}
+
+function isVolatileValue(value: unknown): value is VolatileValueLike {
+  return value !== null && typeof value === 'object' && typeof (value as { get?: unknown }).get === 'function'
+}
+
+/**
+ * Project loader-owned volatile Config values onto plain values.
+ *
+ * DSH 0.3 updates the wrapper objects in place and emits
+ * `loader/volatile-update`; reading them again is the only supported way to
+ * observe the new values. Older hosts pass plain values, which pass through.
+ * @param config - the plugin Config handed to the service constructor.
+ * @returns a shallow copy with every volatile wrapper replaced by its value.
+ */
+export function unwrapVolatileConfig(config: ChangeLedgerConfig = {}): ChangeLedgerConfig {
+  const result: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(config)) {
+    result[key] = isVolatileValue(value) ? value.get() : value
+  }
+  return result as ChangeLedgerConfig
+}
+
 /** Every runtime-tunable field of {@link ChangeLedgerConfig}; `storageDir` stays config-layer only. */
 export interface TurnRewindSettings {
   /** Maximum user and rescue restore points retained per workspace. */
@@ -127,17 +153,33 @@ interface SettingsProviderLike {
  * composition entry alone.
  */
 export function installTurnRewindSettings(ctx: Context, config: ChangeLedgerConfig, engine: ChangeLedgerEngine): void {
-  const entry = tunableSettings(resolveConfig(config))
+  const readConfig = (): ChangeLedgerConfig => unwrapVolatileConfig(config)
+  const entry = tunableSettings(resolveConfig(readConfig()))
   let source: () => TurnRewindSettings = () => entry
   const hooks: SettingsSectionHooksLike<TurnRewindSettings> = {
     setSource: (current) => { source = current },
     onChange: () => {
       try {
-        engine.updateConfig({ ...config, ...source() })
+        engine.updateConfig({ ...readConfig(), ...source() })
       } catch (error) {
         ctx.logger.warn(`[turn-rewind] could not apply settings update: ${error instanceof Error ? error.message : String(error)}`)
       }
     },
+  }
+  // DSH 0.3 projects volatile Config fields into its generated settings form.
+  // The loader mutates those wrappers in place and emits this event; the
+  // legacy settings-provider callback below is not installed on that path.
+  if (Object.values(config).some(isVolatileValue) && typeof ctx.on === 'function') {
+    // The bundled Cordis event map predates this Loader event; the listener
+    // still runs on this plugin's context and is disposed with it.
+    const events = ctx as unknown as { on(event: string, listener: () => void): unknown }
+    events.on('loader/volatile-update', () => {
+      try {
+        engine.updateConfig(readConfig())
+      } catch (error) {
+        ctx.logger.warn(`[turn-rewind] could not apply settings update: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    })
   }
   ctx.inject(['settings'], (scope: Context) => {
     const provider = scope.settings as SettingsProvider & SettingsProviderLike

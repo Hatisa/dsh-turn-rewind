@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.18 — 2026-12-25
+
+- Support DSH `0.3.0-rc.3`: register the settings form in the Plugin Manager's keyed `plugins.row.config` seat, supporting both the summary and page views while retaining the legacy settings seats for older Hosts. Apply live configuration updates from the loader's `loader/volatile-update` event, so changing options in the Host settings form no longer requires a restart.
+- 兼容 DSH `0.3.0-rc.3`：将设置表单注册到插件管理器的 `plugins.row.config` 命名插槽，支持摘要与页面两种视图，同时保留旧版宿主所需的设置插槽；监听加载器的 `loader/volatile-update` 事件实时应用配置变更，修改宿主设置后无需重启。
+
 ## 0.3.17 — 2026-12-19
 
 - Allow newer DSH releases, including prereleases, without waiting for a plugin update. Verified on DSH `0.3.0-rc.4`.

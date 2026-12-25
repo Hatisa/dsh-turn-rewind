@@ -19,7 +19,9 @@ test('package is a portable, prebuilt DSH Profile Bundle', async () => {
     // injection"): the packages that provide this client's services and slot —
     // slots ← dsh-client-ui-renderer, sessions ← dsh-api-session-controller,
     // conversation ← dsh-client-ui-conversation, both settings transports ←
-    // dsh-client-ui-settings, both settings tab seats ← dsh-client-ui-settings-plugins.
+    // dsh-client-ui-settings, DSH 0.3 plugin settings seats ←
+    // dsh-client-ui-plugin-manager, legacy settings tab seats ←
+    // dsh-client-ui-settings-plugins.
     // `@deepseek-ai/dsh-client-runtime` was last published as 0.1.1-rc.2 and appears
     // nowhere in DSH 0.1.5.
     inject: [
@@ -27,6 +29,7 @@ test('package is a portable, prebuilt DSH Profile Bundle', async () => {
       '@deepseek-ai/dsh-api-session-controller',
       '@deepseek-ai/dsh-client-ui-conversation',
       '@deepseek-ai/dsh-client-ui-settings',
+      '@deepseek-ai/dsh-client-ui-plugin-manager',
       '@deepseek-ai/dsh-client-ui-settings-plugins',
     ],
   })
@@ -57,6 +60,7 @@ test('package is a portable, prebuilt DSH Profile Bundle', async () => {
       '0.2.2-rc.5': 'compatible',
       '0.2.3-alpha.3': 'compatible',
       '0.3.0-rc.2': 'compatible',
+      '0.3.0-rc.3': 'compatible',
       '0.3.0-rc.4': 'compatible',
     },
     profiles: ['web'],

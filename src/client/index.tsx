@@ -215,8 +215,8 @@ export interface TurnRewindSettingsValue {
 export interface SettingsScopeLike<T> {
   getSnapshot(): SettingsScopeSnapshotLike<T>
   subscribe(listener: () => void): () => void
-  set(field: string, value: unknown): Promise<void>
-  unset(field: string): Promise<void>
+  set(field: string, value: unknown): Promise<unknown>
+  unset(field: string): Promise<unknown>
 }
 
 /** Sync snapshot shape shared by every settings scope. */
@@ -227,7 +227,7 @@ export interface SettingsScopeSnapshotLike<T> {
   readonly user: unknown
   readonly revision: number | undefined
   readonly writable: boolean
-  readonly mode: 'host' | 'memory'
+  readonly mode?: 'host' | 'memory'
 }
 
 /** One checkpoint row in the storage-management overview. */
@@ -976,6 +976,14 @@ export function apply(ctx: ClientContextLike): void {
       },
     }),
   }, RewindMessagePortals))
+  // DSH 0.3.0-rc.3 moved third-party plugin settings to the plugin manager's
+  // keyed row-config seat. The key is the bundle package plus its Cordis row id.
+  ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
+    name: 'plugins.row.config',
+    key: '@anionex/dsh-turn-rewind#turn-rewind',
+    inject: () => ({ scope: settingsFormScope(ctx) }),
+  }, TurnRewindSettingsCard))
+  // DSH 0.1.0 kept plugin settings on a per-plugin Settings item; retain it for older Hosts.
   ctx.slots.inject('settings.plugin.item', () => ctx.slots.register({
     name: 'settings.plugin.item',
     key: 'turn-rewind',
@@ -1519,6 +1527,8 @@ export function RewindMessageAction({ matched, sessionId, openRestoredSession }:
 
 interface TurnRewindSettingsCardProps {
   readonly scope: SettingsScopeLike<TurnRewindSettingsValue> | undefined
+  /** DSH 0.3 plugin manager renders the same registration as a summary and as a page. */
+  readonly view?: 'summary' | 'page'
 }
 
 interface ManageActionNotice {
@@ -1527,7 +1537,7 @@ interface ManageActionNotice {
 }
 
 const EMPTY_SETTINGS_SNAPSHOT: SettingsScopeSnapshotLike<TurnRewindSettingsValue> = {
-  status: 'unavailable', value: undefined, base: undefined, user: undefined, revision: undefined, writable: false, mode: 'host',
+  status: 'unavailable', value: undefined, base: undefined, user: undefined, revision: undefined, writable: false,
 }
 
 type NumberSettingsField = keyof Pick<TurnRewindSettingsValue,
@@ -1547,7 +1557,14 @@ const CHECKPOINT_MODES: readonly TurnRewindSettingsValue['turnCheckpointMode'][]
 const TRUST_MODES: readonly TurnRewindSettingsValue['turnCheckpointTrust'][] = ['fast', 'strict']
 
 /** Settings card for the `turn-rewind` namespace: runtime options plus checkpoint management. */
-export function TurnRewindSettingsCard({ scope }: TurnRewindSettingsCardProps): ReactNode {
+export function TurnRewindSettingsCard({ scope, view = 'page' }: TurnRewindSettingsCardProps): ReactNode {
+  const t = useText()
+  if (view === 'summary') return <span className="dcl-trs-summary">{t.settingsCardDescription}</span>
+  return <TurnRewindSettingsPanel scope={scope} />
+}
+
+/** Full settings page shared with the legacy Settings slots. */
+function TurnRewindSettingsPanel({ scope }: Pick<TurnRewindSettingsCardProps, 'scope'>): ReactNode {
   const t = useText()
   const snapshot = useSyncExternalStore(
     useCallback((notify: () => void) => scope?.subscribe(notify) ?? (() => {}), [scope]),

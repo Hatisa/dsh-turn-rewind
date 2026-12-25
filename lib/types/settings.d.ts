@@ -16,6 +16,16 @@ import type { ChangeLedgerConfig } from './types.js';
  * the exact key both browser settings transports use.
  */
 export declare const TURN_REWIND_SETTINGS_NAMESPACE = "turn-rewind";
+/**
+ * Project loader-owned volatile Config values onto plain values.
+ *
+ * DSH 0.3 updates the wrapper objects in place and emits
+ * `loader/volatile-update`; reading them again is the only supported way to
+ * observe the new values. Older hosts pass plain values, which pass through.
+ * @param config - the plugin Config handed to the service constructor.
+ * @returns a shallow copy with every volatile wrapper replaced by its value.
+ */
+export declare function unwrapVolatileConfig(config?: ChangeLedgerConfig): ChangeLedgerConfig;
 /** Every runtime-tunable field of {@link ChangeLedgerConfig}; `storageDir` stays config-layer only. */
 export interface TurnRewindSettings {
     /** Maximum user and rescue restore points retained per workspace. */

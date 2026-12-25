@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import { ChangeLedgerEngine } from './engine.js'
 import { installAttachmentHttp, installManageHttp, installRewindHttp, TurnCheckpointCoordinator } from './rewind-host.js'
-import { installTurnRewindSettings, TurnRewindSettingsSchema } from './settings.js'
+import { installTurnRewindSettings, TurnRewindSettingsSchema, unwrapVolatileConfig } from './settings.js'
 import type { ChangeLedgerConfig } from './types.js'
 
 export * from './engine.js'
@@ -30,17 +30,6 @@ function pluginVersion(): string {
   } catch {
     return 'unknown'
   }
-}
-
-/** Volatile config values are wrappers in DSH 0.1.7 and plain values on older hosts. */
-function unwrapVolatileConfig(config: ChangeLedgerConfig): ChangeLedgerConfig {
-  const result: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(config)) {
-    result[key] = value !== null && typeof value === 'object' && typeof (value as { get?: unknown }).get === 'function'
-      ? (value as { get(): unknown }).get()
-      : value
-  }
-  return result as ChangeLedgerConfig
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -70,7 +59,9 @@ export class ChangeLedgerService {
       installManageHttp(scope, this.engine)
       installAttachmentHttp(scope)
     })
-    installTurnRewindSettings(ctx, normalized, this.engine)
+    // Keep the loader-owned wrappers: DSH 0.3 updates them in place and
+    // announces each update with `loader/volatile-update`.
+    installTurnRewindSettings(ctx, config, this.engine)
     void this.engine.initialize().then((reconciled) => {
       if (reconciled > 0) {
         ctx.logger.warn(`[change-ledger] reconciled ${reconciled} interrupted durable operation(s)`)
